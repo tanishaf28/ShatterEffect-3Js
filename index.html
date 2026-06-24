@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shattered Glass Text</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0f; overflow: hidden; cursor: pointer; }
+    canvas { display: block; }
+    #hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(150, 200, 255, 0.5);
+      font-family: sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      pointer-events: none;
+      transition: opacity 0.5s;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">click anywhere to shatter</div>
+ 
+  <!-- Three.js r128 from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- FontLoader and TextGeometry — legacy addon scripts for r128 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/TextGeometry.js"></script>
+ 
+  <script>
+    // ── Step 2: Scene setup ──────────────────────────────────────────────
+const scene = new THREE.Scene();
+ 
+const camera = new THREE.PerspectiveCamera(
+  60,                                    // field of view in degrees
+  window.innerWidth / window.innerHeight, // aspect ratio
+  0.1,                                   // near clipping plane
+  100                                    // far clipping plane
+);
+camera.position.z = 5;
+ 
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x0a0a0f, 1);
+document.body.appendChild(renderer.domElement);
+ 
+// Resize handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ──Step 3: Lights ───────────────────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0x334466, 1.2);
+scene.add(ambientLight);
+ 
+const pointLight = new THREE.PointLight(0x88ccff, 3, 20);
+pointLight.position.set(3, 4, 5);
+scene.add(pointLight);
+ 
+const backLight = new THREE.PointLight(0x4466ff, 1.5, 15);
+backLight.position.set(-4, -2, -3);
+scene.add(backLight);
+
+// ── Animation state ──────────────────────────────────────────
+let shards = [];          // array of shard objects (mesh + velocity data)
+let isShattered = false;  // are we in the exploded state?
+let reassembleTimer = null;
+
+// ── Step 4: Font + Text ──────────────────────────────────────────────
+let textMesh = null;      // the solid glass text
+let wireMesh = null;      // the wireframe overlay
+let textGeo = null;       // we'll need this later for shard creation
+
+//OPTIONAL:STAR BACKGROUND
+const starGeo = new THREE.BufferGeometry();
+const starVerts = new Float32Array(3000).map(() => (Math.random() - 0.5) * 40);
+starGeo.setAttribute('position', new THREE.BufferAttribute(starVerts, 3));
+const starMat = new THREE.PointsMaterial({ color: 0x8899bb, size: 0.04 });
+scene.add(new THREE.Points(starGeo, starMat));
+const loader = new THREE.FontLoader();
+ 
+loader.load(
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/fonts/helvetiker_bold.typeface.json',
+  (font) => {
+    textGeo = new THREE.TextGeometry('CODEDEX', {
+      font: font,
+      size: 0.7,          // height of the letters
+      height: 0.25,       // extrusion depth (the 3D thickness)
+      curveSegments: 4,   // polygon detail for curves (lower = better perf)
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.02,
+      bevelSegments: 3,
+    });
+ 
+    // Center the geometry on its own origin
+    textGeo.computeBoundingBox();
+    const centerX = (textGeo.boundingBox.max.x - textGeo.boundingBox.min.x) / 2;
+    const centerY = (textGeo.boundingBox.max.y - textGeo.boundingBox.min.y) / 2;
+    textGeo.translate(-centerX, -centerY, 0);
+ 
+    // Glass material — transparent with specular highlights
+    const glassMat = new THREE.MeshPhongMaterial({
+      color: 0x99ccff,
+      specular: 0xffffff,
+      shininess: 120,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+    });
+ 
+    textMesh = new THREE.Mesh(textGeo, glassMat);
+    scene.add(textMesh);
+ 
+    // Wireframe overlay for the "glass crack lines" look
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0xaaddff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.15,
+    });
+    wireMesh = new THREE.Mesh(textGeo, wireMat);
+    scene.add(wireMesh);
+  }
+);
+
+function shatter() {
+  if (isShattered || !textMesh) return;
+  isShattered = true;
+ 
+  // Hide the original text
+  textMesh.visible = false;
+  wireMesh.visible = false;
+ 
+  // Fade out the hint
+  document.getElementById('hint').style.opacity = '0';
+ 
+  // ── Extract triangles from the geometry ──
+  // TextGeometry is non-indexed, so every 3 vertices = one triangle face
+  const posAttr = textGeo.attributes.position;
+  const totalTriangles = posAttr.count / 3;
+ 
+  for (let i = 0; i < totalTriangles; i++) {
+    const i3 = i * 3;
+ 
+    // Read the three corner vertices of this triangle
+    const vA = new THREE.Vector3(
+      posAttr.getX(i3),     posAttr.getY(i3),     posAttr.getZ(i3)
+    );
+    const vB = new THREE.Vector3(
+      posAttr.getX(i3 + 1), posAttr.getY(i3 + 1), posAttr.getZ(i3 + 1)
+    );
+    const vC = new THREE.Vector3(
+      posAttr.getX(i3 + 2), posAttr.getY(i3 + 2), posAttr.getZ(i3 + 2)
+    );
+ 
+    // Centroid = geometric center of this triangle
+    const centroid = new THREE.Vector3()
+      .addVectors(vA, vB)
+      .add(vC)
+      .divideScalar(3);
+ 
+    // Build a tiny geometry from just these 3 vertices
+    const shardGeo = new THREE.BufferGeometry();
+    shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+      vA.x, vA.y, vA.z,
+      vB.x, vB.y, vB.z,
+      vC.x, vC.y, vC.z,
+    ], 3));
+    shardGeo.computeVertexNormals();
+ 
+    const shardMat = new THREE.MeshPhongMaterial({
+      color: new THREE.Color().setHSL(0.58 + Math.random() * 0.08, 0.6, 0.65),
+      specular: 0xffffff,
+      shininess: 150,
+      transparent: true,
+      opacity: 0.6 + Math.random() * 0.35,
+      side: THREE.DoubleSide,
+    });
+ 
+    const shardMesh = new THREE.Mesh(shardGeo, shardMat);
+    scene.add(shardMesh);
+ 
+    // Explosion velocity: shoot outward from the centroid
+    const speed = 0.04 + Math.random() * 0.08;
+    const velocity = centroid.clone().normalize().multiplyScalar(speed);
+    // Add a bit of random wobble so they don't all fly perfectly outward
+    velocity.x += (Math.random() - 0.5) * 0.05;
+    velocity.y += (Math.random() - 0.5) * 0.05;
+    velocity.z += (Math.random() - 0.5) * 0.04;
+ 
+    shards.push({
+      mesh: shardMesh,
+      velocity: velocity,
+      // Random spin axes and speeds
+      rotAxis: new THREE.Vector3(
+        Math.random() - 0.5,
+        Math.random() - 0.5,
+        Math.random() - 0.5
+      ).normalize(),
+      rotSpeed: (Math.random() - 0.5) * 0.18,
+      // Store the home position so we can reassemble later
+      originPos: centroid.clone(),
+      currentOpacity: shardMat.opacity,
+    });
+  }
+ 
+  // Reassemble after 1.8 seconds
+  reassembleTimer = setTimeout(reassemble, 1800);
+}
+
+function reassemble() {
+  // Remove shard meshes from scene
+  for (const s of shards) {
+    scene.remove(s.mesh);
+    s.mesh.geometry.dispose();
+    s.mesh.material.dispose();
+  }
+  shards = [];
+  isShattered = false;
+ 
+  // Bring back the original text
+  if (textMesh) {
+    textMesh.visible = true;
+    wireMesh.visible = true;
+  }
+}
+// ── Mouse ─────────────────────────────────────────────────────
+const mouse = new THREE.Vector2(0, 0);
+ 
+window.addEventListener('click', shatter);
+ 
+window.addEventListener('mousemove', (e) => {
+  mouse.x = (e.clientX / window.innerWidth  - 0.5) * 2;
+  mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+});
+const clock = new THREE.Clock();
+ 
+function animate() {
+  requestAnimationFrame(animate);
+  const elapsed = clock.getElapsedTime();
+ 
+  if (isShattered) {
+    // Move and spin every shard
+    for (const s of shards) {
+      s.mesh.position.add(s.velocity);
+      s.mesh.rotateOnAxis(s.rotAxis, s.rotSpeed);
+      // Apply drag so shards gradually slow down
+      s.velocity.multiplyScalar(0.96);
+      // Fade out over time
+      s.mesh.material.opacity *= 0.992;
+    }
+  } else if (textMesh) {
+    // Idle: gentle float + mouse parallax tilt
+    textMesh.rotation.y = Math.sin(elapsed * 0.4) * 0.12 + mouse.x * 0.08;
+    textMesh.rotation.x = mouse.y * -0.06;
+    wireMesh.rotation.copy(textMesh.rotation);
+ 
+    // Subtle vertical bob
+    textMesh.position.y = Math.sin(elapsed * 0.6) * 0.05;
+    wireMesh.position.y = textMesh.position.y;
+  }
+ 
+  renderer.render(scene, camera);
+}
+ 
+animate();
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shattered Glass Text</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0f; overflow: hidden; cursor: pointer; }
+    canvas { display: block; }
+    #hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(150, 200, 255, 0.5);
+      font-family: sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      pointer-events: none;
+      transition: opacity 0.6s;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">click anywhere to shatter</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/TextGeometry.js"></script>
+
+  <script>
+    // ── Web Audio context (created on first click to satisfy autoplay policy) ──
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    // ── Utility: create a one-shot envelope gain node ──────────────────────────
+    function makeGain(ctx, peak, attackTime, releaseTime, startAt) {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, startAt);
+      g.gain.linearRampToValueAtTime(peak, startAt + attackTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, startAt + attackTime + releaseTime);
+      return g;
+    }
+
+    // ── SOUND 1: initial crack — short noise burst filtered to "glass crack" ──
+    function playCrack(ctx) {
+      const now = ctx.currentTime;
+
+      // White noise buffer (0.25 s)
+      const bufLen = Math.floor(ctx.sampleRate * 0.25);
+      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      // Band-pass centered at 3 kHz for that crisp crack
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 3000;
+      bp.Q.value = 0.8;
+
+      // High-pass to strip sub-rumble
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1800;
+
+      const gain = makeGain(ctx, 0.7, 0.001, 0.18, now);
+
+      src.connect(bp).connect(hp).connect(gain).connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 0.25);
+    }
+
+    // ── SOUND 2: tinkling shimmer — many short random sine pings ──────────────
+    function playTinkle(ctx) {
+      const now = ctx.currentTime;
+      const count = 28; // number of tinkle fragments
+
+      for (let i = 0; i < count; i++) {
+        const delay = Math.random() * 0.35;        // spread over 350 ms
+        const freq  = 1800 + Math.random() * 5000; // random high freq
+        const dur   = 0.12 + Math.random() * 0.25;
+
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        // Each ping slides downward — simulates a shard hitting the floor
+        osc.frequency.setValueAtTime(freq, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + delay + dur);
+
+        const gain = makeGain(ctx, 0.06 + Math.random() * 0.08, 0.002, dur, now + delay);
+
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur + 0.05);
+      }
+    }
+
+    // ── SOUND 3: low resonant thud — gives the shatter physical weight ─────────
+    function playThud(ctx) {
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.18);
+
+      const gain = makeGain(ctx, 0.55, 0.002, 0.22, now);
+
+      // Gentle low-pass so it doesn't clash with the crack
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 300;
+
+      osc.connect(lp).connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    // ── SOUND 4: reassemble chime — gentle rising tone when text snaps back ────
+    function playReassemble(ctx) {
+      const now = ctx.currentTime;
+      const notes = [523, 659, 784, 1047]; // C5 E5 G5 C6
+
+      notes.forEach((freq, i) => {
+        const delay = i * 0.06;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+
+        const gain = makeGain(ctx, 0.12, 0.01, 0.4, now + delay);
+
+        // Light reverb via a tiny delay node
+        const dly = ctx.createDelay(0.5);
+        dly.delayTime.value = 0.08;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.25;
+        dly.connect(fb).connect(dly);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        gain.connect(dly).connect(ctx.destination);
+
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.55);
+      });
+    }
+
+    // ── Main shatter sound: fires crack + tinkle + thud together ─────────────
+    function playShatter() {
+      const ctx = getAudioCtx();
+      playCrack(ctx);
+      playTinkle(ctx);
+      playThud(ctx);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // THREE.JS SCENE
+    // ─────────────────────────────────────────────────────────────────────────
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x0a0a0f, 1);
+    document.body.appendChild(renderer.domElement);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    scene.add(new THREE.AmbientLight(0x334466, 1.2));
+    const pointLight = new THREE.PointLight(0x88ccff, 3, 20);
+    pointLight.position.set(3, 4, 5);
+    scene.add(pointLight);
+    const backLight = new THREE.PointLight(0x4466ff, 1.5, 15);
+    backLight.position.set(-4, -2, -3);
+    scene.add(backLight);
+
+    // Stars
+    const starGeo = new THREE.BufferGeometry();
+    const sv = new Float32Array(3000).map(() => (Math.random() - 0.5) * 40);
+    starGeo.setAttribute('position', new THREE.BufferAttribute(sv, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x8899bb, size: 0.04 })));
+
+    let textMesh = null, wireMesh = null, textGeo = null;
+    let shards = [], isShattered = false;
+    const mouse = new THREE.Vector2(0, 0);
+
+    const loader = new THREE.FontLoader();
+    loader.load(
+      'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/fonts/helvetiker_bold.typeface.json',
+      (font) => {
+        textGeo = new THREE.TextGeometry('SHATTER', {
+          font, size: 0.7, height: 0.25,
+          curveSegments: 4,
+          bevelEnabled: true, bevelThickness: 0.03,
+          bevelSize: 0.02, bevelSegments: 3,
+        });
+        textGeo.computeBoundingBox();
+        const cx = (textGeo.boundingBox.max.x - textGeo.boundingBox.min.x) / 2;
+        const cy = (textGeo.boundingBox.max.y - textGeo.boundingBox.min.y) / 2;
+        textGeo.translate(-cx, -cy, 0);
+
+        textMesh = new THREE.Mesh(textGeo, new THREE.MeshPhongMaterial({
+          color: 0x99ccff, specular: 0xffffff, shininess: 120,
+          transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+        }));
+        scene.add(textMesh);
+
+        wireMesh = new THREE.Mesh(textGeo, new THREE.MeshBasicMaterial({
+          color: 0xaaddff, wireframe: true, transparent: true, opacity: 0.15,
+        }));
+        scene.add(wireMesh);
+      }
+    );
+
+    function shatter() {
+      if (isShattered || !textMesh) return;
+      isShattered = true;
+      textMesh.visible = false;
+      wireMesh.visible = false;
+      document.getElementById('hint').style.opacity = '0';
+
+      // 🔊 Play the shatter sound
+      playShatter();
+
+      const posAttr = textGeo.attributes.position;
+      for (let i = 0; i < posAttr.count / 3; i++) {
+        const i3 = i * 3;
+        const vA = new THREE.Vector3(posAttr.getX(i3),   posAttr.getY(i3),   posAttr.getZ(i3));
+        const vB = new THREE.Vector3(posAttr.getX(i3+1), posAttr.getY(i3+1), posAttr.getZ(i3+1));
+        const vC = new THREE.Vector3(posAttr.getX(i3+2), posAttr.getY(i3+2), posAttr.getZ(i3+2));
+        const centroid = new THREE.Vector3().addVectors(vA, vB).add(vC).divideScalar(3);
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute([
+          vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z,
+        ], 3));
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshPhongMaterial({
+          color: new THREE.Color().setHSL(0.58 + Math.random() * 0.08, 0.6, 0.65),
+          specular: 0xffffff, shininess: 150,
+          transparent: true, opacity: 0.6 + Math.random() * 0.35,
+          side: THREE.DoubleSide,
+        });
+
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+
+        const speed = 0.04 + Math.random() * 0.08;
+        const vel = centroid.clone().normalize().multiplyScalar(speed);
+        vel.x += (Math.random() - 0.5) * 0.05;
+        vel.y += (Math.random() - 0.5) * 0.05;
+        vel.z += (Math.random() - 0.5) * 0.04;
+
+        shards.push({
+          mesh, velocity: vel,
+          rotAxis: new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize(),
+          rotSpeed: (Math.random() - 0.5) * 0.18,
+        });
+      }
+
+      setTimeout(reassemble, 1800);
+    }
+
+    function reassemble() {
+      for (const s of shards) {
+        scene.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+      }
+      shards = [];
+      isShattered = false;
+      if (textMesh) {
+        textMesh.visible = true;
+        wireMesh.visible = true;
+        document.getElementById('hint').style.opacity = '1';
+        // 🔊 Play the reassemble chime
+        if (audioCtx) playReassemble(audioCtx);
+      }
+    }
+
+    window.addEventListener('click', shatter);
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = (e.clientX / window.innerWidth  - 0.5) * 2;
+      mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (isShattered) {
+        for (const s of shards) {
+          s.mesh.position.add(s.velocity);
+          s.mesh.rotateOnAxis(s.rotAxis, s.rotSpeed);
+          s.velocity.multiplyScalar(0.96);
+          s.mesh.material.opacity *= 0.992;
+        }
+      } else if (textMesh) {
+        textMesh.rotation.y = Math.sin(elapsed * 0.4) * 0.12 + mouse.x * 0.08;
+        textMesh.rotation.x = mouse.y * -0.06;
+        wireMesh.rotation.copy(textMesh.rotation);
+        textMesh.position.y = Math.sin(elapsed * 0.6) * 0.05;
+        wireMesh.position.y = textMesh.position.y;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
