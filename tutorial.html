@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shattered Glass Text Effect · Three.js Tutorial</title>
+  <style>
+    :root {
+      --bg: #07080f;
+      --surface: #0e1020;
+      --border: #1e2340;
+      --text: #c8d6f0;
+      --muted: #6878a0;
+      --accent: #5599ff;
+      --accent2: #88ddff;
+      --green: #4dffb4;
+      --code-bg: #090d1a;
+      --tip-bg: #0a1628;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Georgia', serif;
+      font-size: 17px;
+      line-height: 1.75;
+    }
+
+    /* ── Layout ── */
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 48px 0 40px;
+      margin-bottom: 48px;
+    }
+
+    .eyebrow {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: #fff;
+      margin-bottom: 20px;
+    }
+
+    .lead {
+      font-size: 18px;
+      color: var(--muted);
+      line-height: 1.65;
+      margin-bottom: 28px;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 10px;
+      color: var(--accent2);
+    }
+
+    /* ── Section headings ── */
+    h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+      margin: 56px 0 16px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent2);
+      margin: 32px 0 12px;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Prose ── */
+    p { margin-bottom: 16px; }
+
+    a { color: var(--accent); text-decoration: underline; }
+
+    ul, ol {
+      padding-left: 24px;
+      margin-bottom: 16px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    strong { color: #fff; }
+
+    code {
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 5px;
+      color: var(--accent2);
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 48px 0;
+    }
+
+    /* ── Code blocks ── */
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 22px;
+      overflow-x: auto;
+      margin: 20px 0 24px;
+      position: relative;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #a8c8f0;
+    }
+
+    .lang-label {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* ── Tip / blockquote ── */
+    .tip {
+      background: var(--tip-bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 6px 6px 0;
+      padding: 14px 18px;
+      margin: 20px 0 24px;
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .tip strong { color: var(--accent2); }
+
+    /* ── Step number badge ── */
+    .step-badge {
+      display: inline-block;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--bg);
+      background: var(--accent);
+      border-radius: 3px;
+      padding: 2px 8px;
+      margin-bottom: 8px;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Concepts table ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0 24px;
+      font-size: 14.5px;
+    }
+
+    th {
+      text-align: left;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    td:first-child {
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      color: var(--accent2);
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* ── Footer ── */
+    .footer {
+      margin-top: 72px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+      font-size: 15px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* ── Syntax highlight helpers ── */
+    .kw { color: #88aaff; }
+    .fn { color: #88ddff; }
+    .str { color: #88ffcc; }
+    .cm { color: #445566; font-style: italic; }
+    .num { color: #ffcc88; }
+    .prop { color: #ddaaff; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="eyebrow">Three.js Tutorial · WebGL</div>
+    <h1>Shattered Glass Text Effect</h1>
+    <p class="lead">
+      Click the screen. Watch your words explode into a hundred glass shards, then fly back together.
+      In this tutorial you'll build that from scratch using Three.js, and learn the core concepts that
+      power every cinematic WebGL effect you've ever gawked at.
+    </p>
+    <div class="meta-row">
+      <span class="meta-pill">⏱ ~60 minutes</span>
+      <span class="meta-pill">⚡ Intermediate</span>
+      <span class="meta-pill">📦 No bundler needed</span>
+      <span class="meta-pill">Three.js r128</span>
+    </div>
+  </header>
+
+  <!-- What We're Building -->
+  <h2>What We're Building</h2>
+  <p>A single-page interactive 3D effect where:</p>
+  <ul>
+    <li><strong>3D beveled text</strong> floats in the center of the screen</li>
+    <li>On <strong>click</strong>, it shatters into triangular glass shards that fly outward with randomized physics</li>
+    <li>The shards <strong>reassemble</strong> back into the original text after a short delay</li>
+    <li>A <strong>glass material</strong> with transparency, reflections, and a wireframe overlay sells the "broken glass" illusion</li>
+  </ul>
+
+  <p><strong>What you'll learn:</strong></p>
+  <ul>
+    <li>Setting up a Three.js scene from scratch</li>
+    <li>Loading 3D fonts and creating <code>TextGeometry</code></li>
+    <li>Building a custom shard animation system (no physics library needed)</li>
+    <li>Materials: <code>MeshPhongMaterial</code> with transparency and <code>MeshBasicMaterial</code> wireframe</li>
+    <li>The game loop: <code>requestAnimationFrame</code> + stateful animation</li>
+  </ul>
+
+  <hr>
+
+  <!-- Prerequisites -->
+  <h2>Prerequisites</h2>
+  <ul>
+    <li>A code editor (VS Code recommended)</li>
+    <li>A browser with DevTools</li>
+    <li>Basic JavaScript (variables, functions, arrays, objects)</li>
+    <li>No npm, no bundler — we're writing a single HTML file</li>
+  </ul>
+
+  <hr>
+
+  <!-- Step 1 -->
+  <div class="step-badge">STEP 01</div>
+  <h2>Project Setup</h2>
+  <p>Create a new folder called <code>glass-text</code> and inside it create one file:</p>
+
+  <pre><code>glass-text/
+└── index.html</code></pre>
+
+  <p>Open <code>index.html</code> and paste this boilerplate:</p>
+
+  <pre><span class="lang-label">html</span><code><span class="kw">&lt;!DOCTYPE html&gt;</span>
+<span class="kw">&lt;html</span> lang=<span class="str">"en"</span><span class="kw">&gt;</span>
+<span class="kw">&lt;head&gt;</span>
+  <span class="kw">&lt;meta</span> charset=<span class="str">"UTF-8"</span><span class="kw">&gt;</span>
+  <span class="kw">&lt;meta</span> name=<span class="str">"viewport"</span> content=<span class="str">"width=device-width, initial-scale=1.0"</span><span class="kw">&gt;</span>
+  <span class="kw">&lt;title&gt;</span>Shattered Glass Text<span class="kw">&lt;/title&gt;</span>
+  <span class="kw">&lt;style&gt;</span>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0f; overflow: hidden; cursor: pointer; }
+    canvas { display: block; }
+    #hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(150, 200, 255, 0.5);
+      font-family: sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      pointer-events: none;
+      transition: opacity 0.5s;
+    }
+  <span class="kw">&lt;/style&gt;</span>
+<span class="kw">&lt;/head&gt;</span>
+<span class="kw">&lt;body&gt;</span>
+  <span class="kw">&lt;div</span> id=<span class="str">"hint"</span><span class="kw">&gt;</span>click anywhere to shatter<span class="kw">&lt;/div&gt;</span>
+
+  <span class="cm">&lt;!-- Three.js r128 from CDN --&gt;</span>
+  <span class="kw">&lt;script</span> src=<span class="str">"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+  <span class="kw">&lt;script</span> src=<span class="str">"https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FontLoader.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+  <span class="kw">&lt;script</span> src=<span class="str">"https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/TextGeometry.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+
+  <span class="kw">&lt;script&gt;</span>
+    <span class="cm">// Our code goes here</span>
+  <span class="kw">&lt;/script&gt;</span>
+<span class="kw">&lt;/body&gt;</span>
+<span class="kw">&lt;/html&gt;</span></code></pre>
+
+  <div class="tip">
+    💡 <strong>Why r128?</strong> It's the last version where <code>FontLoader</code> and <code>TextGeometry</code> are available as simple <code>&lt;script&gt;</code> tags — no module imports or bundler required.
+  </div>
+
+  <p>Open this file in Chrome. You should see a black screen. That's correct — we haven't drawn anything yet, it's just our canvas.</p>
+
+  <hr>
+
+  <!-- Step 2 -->
+  <div class="step-badge">STEP 02</div>
+  <h2>The Three.js Scene</h2>
+  <p>Every Three.js project needs three things: a <strong>Scene</strong> (where objects live), a <strong>Camera</strong> (our viewpoint), and a <strong>Renderer</strong> (what draws to the canvas).</p>
+  <p>Inside the <code>&lt;script&gt;</code> tag, add:</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Scene setup ──────────────────────────────────────────────</span>
+<span class="kw">const</span> scene = <span class="kw">new</span> THREE.<span class="fn">Scene</span>();
+
+<span class="kw">const</span> camera = <span class="kw">new</span> THREE.<span class="fn">PerspectiveCamera</span>(
+  <span class="num">60</span>,                                     <span class="cm">// field of view in degrees</span>
+  window.innerWidth / window.innerHeight, <span class="cm">// aspect ratio</span>
+  <span class="num">0.1</span>,                                    <span class="cm">// near clipping plane</span>
+  <span class="num">100</span>                                     <span class="cm">// far clipping plane</span>
+);
+camera.position.z = <span class="num">5</span>;
+
+<span class="kw">const</span> renderer = <span class="kw">new</span> THREE.<span class="fn">WebGLRenderer</span>({ antialias: <span class="kw">true</span>, alpha: <span class="kw">true</span> });
+renderer.<span class="fn">setSize</span>(window.innerWidth, window.innerHeight);
+renderer.<span class="fn">setPixelRatio</span>(Math.<span class="fn">min</span>(window.devicePixelRatio, <span class="num">2</span>));
+renderer.<span class="fn">setClearColor</span>(<span class="num">0x0a0a0f</span>, <span class="num">1</span>);
+document.body.<span class="fn">appendChild</span>(renderer.domElement);
+
+<span class="cm">// Resize handler</span>
+window.<span class="fn">addEventListener</span>(<span class="str">'resize'</span>, () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.<span class="fn">updateProjectionMatrix</span>();
+  renderer.<span class="fn">setSize</span>(window.innerWidth, window.innerHeight);
+});</code></pre>
+
+  <p>What's happening line by line:</p>
+  <ul>
+    <li><code>PerspectiveCamera(60, aspect, 0.1, 100)</code>: a 60° field of view. Wider = more fisheye, narrower = more telephoto.</li>
+    <li><code>camera.position.z = 5</code>: pull the camera back so we can see things at the origin.</li>
+    <li><code>antialias: true</code>: smooths jagged edges on the geometry.</li>
+    <li><code>setPixelRatio(Math.min(..., 2))</code>: cap at 2× for performance on high-DPI screens (Retina, etc).</li>
+  </ul>
+
+  <hr>
+
+  <!-- Step 3 -->
+  <div class="step-badge">STEP 03</div>
+  <h2>Lighting</h2>
+  <p>Glass needs light to show off its material. Add three lights:</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Lights ───────────────────────────────────────────────────</span>
+<span class="kw">const</span> ambientLight = <span class="kw">new</span> THREE.<span class="fn">AmbientLight</span>(<span class="num">0x334466</span>, <span class="num">1.2</span>);
+scene.<span class="fn">add</span>(ambientLight);
+
+<span class="kw">const</span> pointLight = <span class="kw">new</span> THREE.<span class="fn">PointLight</span>(<span class="num">0x88ccff</span>, <span class="num">3</span>, <span class="num">20</span>);
+pointLight.position.<span class="fn">set</span>(<span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>);
+scene.<span class="fn">add</span>(pointLight);
+
+<span class="kw">const</span> backLight = <span class="kw">new</span> THREE.<span class="fn">PointLight</span>(<span class="num">0x4466ff</span>, <span class="num">1.5</span>, <span class="num">15</span>);
+backLight.position.<span class="fn">set</span>(<span class="num">-4</span>, <span class="num">-2</span>, <span class="num">-3</span>);
+scene.<span class="fn">add</span>(backLight);</code></pre>
+
+  <ul>
+    <li><code>AmbientLight</code> fills the scene with a dim bluish base tone and prevents pure black shadows.</li>
+    <li>The front <code>PointLight</code> at position <code>(3, 4, 5)</code> provides the main highlight.</li>
+    <li>The <code>backLight</code> from behind gives the glass a nice rim glow.</li>
+  </ul>
+
+  <div class="tip">
+    <strong>Try it:</strong> Change <code>0x88ccff</code> to <code>0xff4444</code> for red-lit glass. Lighting color dramatically changes the mood.
+  </div>
+
+  <hr>
+
+  <!-- Step 4 -->
+  <div class="step-badge">STEP 04</div>
+  <h2>Loading a Font and Creating 3D Text</h2>
+  <p>Three.js can extrude 2D letter outlines into 3D shapes using <code>TextGeometry</code>. But first we need a font in <code>.typeface.json</code> format — Three.js ships one we can load from a CDN.</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Font + Text ──────────────────────────────────────────────</span>
+<span class="kw">let</span> textMesh = <span class="kw">null</span>;  <span class="cm">// the solid glass text</span>
+<span class="kw">let</span> wireMesh = <span class="kw">null</span>;  <span class="cm">// the wireframe overlay</span>
+<span class="kw">let</span> textGeo  = <span class="kw">null</span>;  <span class="cm">// we'll need this later for shard creation</span>
+
+<span class="kw">const</span> loader = <span class="kw">new</span> THREE.<span class="fn">FontLoader</span>();
+
+loader.<span class="fn">load</span>(
+  <span class="str">'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/fonts/helvetiker_bold.typeface.json'</span>,
+  (font) => {
+    textGeo = <span class="kw">new</span> THREE.<span class="fn">TextGeometry</span>(<span class="str">'SHATTER'</span>, {
+      font: font,
+      size: <span class="num">0.7</span>,         <span class="cm">// height of the letters</span>
+      height: <span class="num">0.25</span>,      <span class="cm">// extrusion depth (the 3D thickness)</span>
+      curveSegments: <span class="num">4</span>,  <span class="cm">// polygon detail for curves (lower = better perf)</span>
+      bevelEnabled: <span class="kw">true</span>,
+      bevelThickness: <span class="num">0.03</span>,
+      bevelSize: <span class="num">0.02</span>,
+      bevelSegments: <span class="num">3</span>,
+    });
+
+    <span class="cm">// Center the geometry on its own origin</span>
+    textGeo.<span class="fn">computeBoundingBox</span>();
+    <span class="kw">const</span> centerX = (textGeo.boundingBox.max.x - textGeo.boundingBox.min.x) / <span class="num">2</span>;
+    <span class="kw">const</span> centerY = (textGeo.boundingBox.max.y - textGeo.boundingBox.min.y) / <span class="num">2</span>;
+    textGeo.<span class="fn">translate</span>(-centerX, -centerY, <span class="num">0</span>);
+
+    <span class="cm">// Glass material: transparent with specular highlights</span>
+    <span class="kw">const</span> glassMat = <span class="kw">new</span> THREE.<span class="fn">MeshPhongMaterial</span>({
+      color: <span class="num">0x99ccff</span>,
+      specular: <span class="num">0xffffff</span>,
+      shininess: <span class="num">120</span>,
+      transparent: <span class="kw">true</span>,
+      opacity: <span class="num">0.55</span>,
+      side: THREE.DoubleSide,
+    });
+
+    textMesh = <span class="kw">new</span> THREE.<span class="fn">Mesh</span>(textGeo, glassMat);
+    scene.<span class="fn">add</span>(textMesh);
+
+    <span class="cm">// Wireframe overlay for the "glass crack lines" look</span>
+    <span class="kw">const</span> wireMat = <span class="kw">new</span> THREE.<span class="fn">MeshBasicMaterial</span>({
+      color: <span class="num">0xaaddff</span>,
+      wireframe: <span class="kw">true</span>,
+      transparent: <span class="kw">true</span>,
+      opacity: <span class="num">0.15</span>,
+    });
+    wireMesh = <span class="kw">new</span> THREE.<span class="fn">Mesh</span>(textGeo, wireMat);
+    scene.<span class="fn">add</span>(wireMesh);
+  }
+);</code></pre>
+
+  <p><strong>Breaking it down:</strong></p>
+  <ul>
+    <li><code>bevelEnabled: true</code> plus the bevel settings add the chamfered edges that catch light beautifully on glass.</li>
+    <li><code>computeBoundingBox()</code> followed by <code>translate()</code> centers the text so it's not offset to one side.</li>
+    <li>Two meshes share the same geometry — the solid glass one and a semi-transparent wireframe overlay. The wireframe at 15% opacity gives the illusion of internal crack structure.</li>
+  </ul>
+  <p>Refresh your browser — you should see glassy blue 3D text in the center of the screen!</p>
+
+  <hr>
+
+  <!-- Step 5 -->
+  <div class="step-badge">STEP 05</div>
+  <h2>The Shard System</h2>
+  <p>This is the heart of the effect. When the user clicks, we:</p>
+  <ol>
+    <li>Hide the original text mesh</li>
+    <li>Grab the raw triangle faces from the geometry</li>
+    <li>Create one small mesh per triangle, positioned exactly where it was</li>
+    <li>Launch each shard outward with a randomized velocity and spin</li>
+  </ol>
+
+  <h3>5a — State variables</h3>
+  <p>Add these near the top of your script (before the loader):</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Animation state ──────────────────────────────────────────</span>
+<span class="kw">let</span> shards = [];         <span class="cm">// array of shard objects (mesh + velocity data)</span>
+<span class="kw">let</span> isShattered = <span class="kw">false</span>; <span class="cm">// are we in the exploded state?</span>
+<span class="kw">let</span> reassembleTimer = <span class="kw">null</span>;</code></pre>
+
+  <div class="tip">These lines go after the lighting and before the font loader.</div>
+
+  <h3>5b — The shatter function</h3>
+  <p>Add this function after your loader block:</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="kw">function</span> <span class="fn">shatter</span>() {
+  <span class="kw">if</span> (isShattered || !textMesh) <span class="kw">return</span>;
+  isShattered = <span class="kw">true</span>;
+
+  textMesh.visible = <span class="kw">false</span>;
+  wireMesh.visible = <span class="kw">false</span>;
+  document.<span class="fn">getElementById</span>(<span class="str">'hint'</span>).style.opacity = <span class="str">'0'</span>;
+
+  <span class="cm">// TextGeometry is non-indexed: every 3 vertices = one triangle face</span>
+  <span class="kw">const</span> posAttr = textGeo.attributes.position;
+  <span class="kw">const</span> totalTriangles = posAttr.count / <span class="num">3</span>;
+
+  <span class="kw">for</span> (<span class="kw">let</span> i = <span class="num">0</span>; i &lt; totalTriangles; i++) {
+    <span class="kw">const</span> i3 = i * <span class="num">3</span>;
+
+    <span class="kw">const</span> vA = <span class="kw">new</span> THREE.<span class="fn">Vector3</span>(
+      posAttr.<span class="fn">getX</span>(i3),     posAttr.<span class="fn">getY</span>(i3),     posAttr.<span class="fn">getZ</span>(i3)
+    );
+    <span class="kw">const</span> vB = <span class="kw">new</span> THREE.<span class="fn">Vector3</span>(
+      posAttr.<span class="fn">getX</span>(i3 + <span class="num">1</span>), posAttr.<span class="fn">getY</span>(i3 + <span class="num">1</span>), posAttr.<span class="fn">getZ</span>(i3 + <span class="num">1</span>)
+    );
+    <span class="kw">const</span> vC = <span class="kw">new</span> THREE.<span class="fn">Vector3</span>(
+      posAttr.<span class="fn">getX</span>(i3 + <span class="num">2</span>), posAttr.<span class="fn">getY</span>(i3 + <span class="num">2</span>), posAttr.<span class="fn">getZ</span>(i3 + <span class="num">2</span>)
+    );
+
+    <span class="cm">// Centroid = geometric center of this triangle</span>
+    <span class="kw">const</span> centroid = <span class="kw">new</span> THREE.<span class="fn">Vector3</span>()
+      .<span class="fn">addVectors</span>(vA, vB).<span class="fn">add</span>(vC).<span class="fn">divideScalar</span>(<span class="num">3</span>);
+
+    <span class="kw">const</span> shardGeo = <span class="kw">new</span> THREE.<span class="fn">BufferGeometry</span>();
+    shardGeo.<span class="fn">setAttribute</span>(<span class="str">'position'</span>, <span class="kw">new</span> THREE.<span class="fn">Float32BufferAttribute</span>([
+      vA.x, vA.y, vA.z,
+      vB.x, vB.y, vB.z,
+      vC.x, vC.y, vC.z,
+    ], <span class="num">3</span>));
+    shardGeo.<span class="fn">computeVertexNormals</span>();
+
+    <span class="kw">const</span> shardMat = <span class="kw">new</span> THREE.<span class="fn">MeshPhongMaterial</span>({
+      color: <span class="kw">new</span> THREE.<span class="fn">Color</span>().<span class="fn">setHSL</span>(<span class="num">0.58</span> + Math.<span class="fn">random</span>() * <span class="num">0.08</span>, <span class="num">0.6</span>, <span class="num">0.65</span>),
+      specular: <span class="num">0xffffff</span>,
+      shininess: <span class="num">150</span>,
+      transparent: <span class="kw">true</span>,
+      opacity: <span class="num">0.6</span> + Math.<span class="fn">random</span>() * <span class="num">0.35</span>,
+      side: THREE.DoubleSide,
+    });
+
+    <span class="kw">const</span> shardMesh = <span class="kw">new</span> THREE.<span class="fn">Mesh</span>(shardGeo, shardMat);
+    scene.<span class="fn">add</span>(shardMesh);
+
+    <span class="kw">const</span> speed = <span class="num">0.04</span> + Math.<span class="fn">random</span>() * <span class="num">0.08</span>;
+    <span class="kw">const</span> velocity = centroid.<span class="fn">clone</span>().<span class="fn">normalize</span>().<span class="fn">multiplyScalar</span>(speed);
+    velocity.x += (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">0.05</span>;
+    velocity.y += (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">0.05</span>;
+    velocity.z += (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">0.04</span>;
+
+    shards.<span class="fn">push</span>({
+      mesh: shardMesh,
+      velocity: velocity,
+      rotAxis: <span class="kw">new</span> THREE.<span class="fn">Vector3</span>(
+        Math.<span class="fn">random</span>() - <span class="num">0.5</span>,
+        Math.<span class="fn">random</span>() - <span class="num">0.5</span>,
+        Math.<span class="fn">random</span>() - <span class="num">0.5</span>
+      ).<span class="fn">normalize</span>(),
+      rotSpeed: (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">0.18</span>,
+      originPos: centroid.<span class="fn">clone</span>(),
+      currentOpacity: shardMat.opacity,
+    });
+  }
+
+  reassembleTimer = <span class="fn">setTimeout</span>(reassemble, <span class="num">1800</span>);
+}</code></pre>
+
+  <p><strong>What's happening:</strong></p>
+  <ul>
+    <li><code>posAttr.count / 3</code>: since Three.js stores triangles as flat vertex arrays, every 3 entries is one triangle. A typical word has thousands of triangles.</li>
+    <li><code>centroid</code>: the average position of the 3 corners. Shooting velocity outward from the centroid makes each shard fly away from where it "was" in the word.</li>
+    <li><code>setHSL(0.58 + random * 0.08, ...)</code>: randomizes hue slightly around cyan-blue. This makes shards look like different glass fragments even though they share a palette.</li>
+  </ul>
+
+  <h3>5c — The reassemble function</h3>
+
+  <pre><span class="lang-label">javascript</span><code><span class="kw">function</span> <span class="fn">reassemble</span>() {
+  <span class="kw">for</span> (<span class="kw">const</span> s <span class="kw">of</span> shards) {
+    scene.<span class="fn">remove</span>(s.mesh);
+    s.mesh.geometry.<span class="fn">dispose</span>();
+    s.mesh.material.<span class="fn">dispose</span>();
+  }
+  shards = [];
+  isShattered = <span class="kw">false</span>;
+
+  <span class="kw">if</span> (textMesh) {
+    textMesh.visible = <span class="kw">true</span>;
+    wireMesh.visible = <span class="kw">true</span>;
+  }
+}</code></pre>
+
+  <div class="tip">
+    💡 <strong>Always call <code>.dispose()</code></strong> when you remove Three.js objects — it frees GPU memory. Skipping this causes a memory leak you'll only notice after many clicks.
+  </div>
+
+  <hr>
+
+  <!-- Step 6 -->
+  <div class="step-badge">STEP 06</div>
+  <h2>Mouse Interaction + Parallax Tilt</h2>
+  <p>Add the click handler and mouse-tracking:</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Mouse ─────────────────────────────────────────────────────</span>
+<span class="kw">const</span> mouse = <span class="kw">new</span> THREE.<span class="fn">Vector2</span>(<span class="num">0</span>, <span class="num">0</span>);
+
+window.<span class="fn">addEventListener</span>(<span class="str">'click'</span>, shatter);
+
+window.<span class="fn">addEventListener</span>(<span class="str">'mousemove'</span>, (e) => {
+  mouse.x = (e.clientX / window.innerWidth  - <span class="num">0.5</span>) * <span class="num">2</span>;
+  mouse.y = (e.clientY / window.innerHeight - <span class="num">0.5</span>) * <span class="num">2</span>;
+});</code></pre>
+
+  <hr>
+
+  <!-- Step 7 -->
+  <div class="step-badge">STEP 07</div>
+  <h2>The Animation Loop</h2>
+  <p>The render loop does three things every frame: update shard positions, apply idle rotation + mouse tilt, and draw.</p>
+
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// ── Render loop ────────────────────────────────────────────────</span>
+<span class="kw">const</span> clock = <span class="kw">new</span> THREE.<span class="fn">Clock</span>();
+
+<span class="kw">function</span> <span class="fn">animate</span>() {
+  <span class="fn">requestAnimationFrame</span>(animate);
+  <span class="kw">const</span> elapsed = clock.<span class="fn">getElapsedTime</span>();
+
+  <span class="kw">if</span> (isShattered) {
+    <span class="kw">for</span> (<span class="kw">const</span> s <span class="kw">of</span> shards) {
+      s.mesh.position.<span class="fn">add</span>(s.velocity);
+      s.mesh.<span class="fn">rotateOnAxis</span>(s.rotAxis, s.rotSpeed);
+      s.velocity.<span class="fn">multiplyScalar</span>(<span class="num">0.96</span>);      <span class="cm">// drag</span>
+      s.mesh.material.opacity *= <span class="num">0.992</span>;     <span class="cm">// fade out</span>
+    }
+  } <span class="kw">else if</span> (textMesh) {
+    <span class="cm">// Idle: gentle float + mouse parallax tilt</span>
+    textMesh.rotation.y = Math.<span class="fn">sin</span>(elapsed * <span class="num">0.4</span>) * <span class="num">0.12</span> + mouse.x * <span class="num">0.08</span>;
+    textMesh.rotation.x = mouse.y * <span class="num">-0.06</span>;
+    wireMesh.rotation.<span class="fn">copy</span>(textMesh.rotation);
+
+    textMesh.position.y = Math.<span class="fn">sin</span>(elapsed * <span class="num">0.6</span>) * <span class="num">0.05</span>;
+    wireMesh.position.y = textMesh.position.y;
+  }
+
+  renderer.<span class="fn">render</span>(scene, camera);
+}
+
+<span class="fn">animate</span>();</code></pre>
+
+  <p><strong>The physics in 60 lines:</strong></p>
+  <ul>
+    <li><code>velocity.multiplyScalar(0.96)</code>: multiplying by slightly less than 1 every frame creates drag. At 60fps, shards reach ~8% of their original speed after 1 second. Tweak to change how "floaty" vs "snappy" the explosion feels.</li>
+    <li><code>material.opacity *= 0.992</code>: shards slowly become more transparent as they fly, selling the dissolving glass illusion.</li>
+    <li><code>Math.sin(elapsed * 0.4)</code>: a sine wave over time creates the gentle idle sway. Multiply <code>elapsed</code> by a bigger number for faster oscillation.</li>
+  </ul>
+
+  <hr>
+
+  <!-- Step 8 -->
+  <div class="step-badge">STEP 08</div>
+  <h2>Polish — Putting It All Together</h2>
+  <p>
+    Here's the complete <code>index.html</code> with everything assembled:<br>
+    <a href="https://github.com/tanishaf28/ShatterEffect-3Js/blob/main/index.html" target="_blank">
+      github.com/tanishaf28/ShatterEffect-3Js
+    </a>
+  </p>
+
+  <hr>
+
+  <!-- Step 9 -->
+  <div class="step-badge">STEP 09</div>
+  <h2>Customize It</h2>
+  <p>Now that the base effect works, make it your own.</p>
+
+  <h3>Change the text</h3>
+  <pre><span class="lang-label">javascript</span><code>textGeo = <span class="kw">new</span> THREE.<span class="fn">TextGeometry</span>(<span class="str">'YOUR NAME'</span>, { ... });</code></pre>
+
+  <h3>Change the color palette</h3>
+  <p>For a gold/amber shatter effect:</p>
+  <pre><span class="lang-label">javascript</span><code><span class="cm">// In glassMat:</span>
+color: <span class="num">0xffdd88</span>,
+
+<span class="cm">// In the shard material:</span>
+color: <span class="kw">new</span> THREE.<span class="fn">Color</span>().<span class="fn">setHSL</span>(<span class="num">0.1</span> + Math.<span class="fn">random</span>() * <span class="num">0.05</span>, <span class="num">0.8</span>, <span class="num">0.65</span>),
+
+<span class="cm">// In your point lights:</span>
+<span class="kw">new</span> THREE.<span class="fn">PointLight</span>(<span class="num">0xffaa44</span>, <span class="num">3</span>, <span class="num">20</span>)</code></pre>
+
+  <h3>Make it explode harder</h3>
+  <pre><span class="lang-label">javascript</span><code><span class="kw">const</span> speed = <span class="num">0.1</span> + Math.<span class="fn">random</span>() * <span class="num">0.2</span>; <span class="cm">// was 0.04 + random * 0.08</span></code></pre>
+
+  <h3>Slow the drag</h3>
+  <pre><span class="lang-label">javascript</span><code>s.velocity.<span class="fn">multiplyScalar</span>(<span class="num">0.99</span>); <span class="cm">// was 0.96 — shards drift much longer</span></code></pre>
+
+  <h3>Add a background star field</h3>
+  <p>Drop this before the font loader:</p>
+  <pre><span class="lang-label">javascript</span><code><span class="kw">const</span> starGeo = <span class="kw">new</span> THREE.<span class="fn">BufferGeometry</span>();
+<span class="kw">const</span> starVerts = <span class="kw">new</span> <span class="fn">Float32Array</span>(<span class="num">3000</span>).<span class="fn">map</span>(() => (Math.<span class="fn">random</span>() - <span class="num">0.5</span>) * <span class="num">40</span>);
+starGeo.<span class="fn">setAttribute</span>(<span class="str">'position'</span>, <span class="kw">new</span> THREE.<span class="fn">BufferAttribute</span>(starVerts, <span class="num">3</span>));
+<span class="kw">const</span> starMat = <span class="kw">new</span> THREE.<span class="fn">PointsMaterial</span>({ color: <span class="num">0x8899bb</span>, size: <span class="num">0.04</span> });
+scene.<span class="fn">add</span>(<span class="kw">new</span> THREE.<span class="fn">Points</span>(starGeo, starMat));</code></pre>
+
+  <hr>
+
+  <!-- Recap table -->
+  <h2>Concepts Recap</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Concept</th>
+        <th>Where we used it</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Scene / Camera / Renderer</td><td>Step 2 — the skeleton of every Three.js project</td></tr>
+      <tr><td>PerspectiveCamera</td><td>Step 2 — simulates natural human FOV</td></tr>
+      <tr><td>PointLight</td><td>Step 3 — light that radiates from a point in all directions</td></tr>
+      <tr><td>TextGeometry + FontLoader</td><td>Step 4 — turning a font file into a 3D mesh</td></tr>
+      <tr><td>BufferGeometry + posAttr.getX/Y/Z</td><td>Step 5 — reading raw vertex data to extract triangles</td></tr>
+      <tr><td>MeshPhongMaterial</td><td>Steps 4 &amp; 5 — material with specular highlights (great for glass)</td></tr>
+      <tr><td>geometry.dispose()</td><td>Step 5c — cleaning up GPU memory</td></tr>
+      <tr><td>requestAnimationFrame</td><td>Step 7 — the heartbeat of any real-time animation</td></tr>
+      <tr><td>velocity.multiplyScalar(drag)</td><td>Step 7 — simulating air resistance without a physics engine</td></tr>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    Phew… that was a long one 😄<br>
+    Hope you enjoyed building it as much as I did explaining it.<br>
+    Keep experimenting and have fun with it! 🎉
+  </div>
+
+</div>
+</body>
+</html>
